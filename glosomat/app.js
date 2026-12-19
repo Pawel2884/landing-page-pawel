@@ -3,6 +3,10 @@ import { EFFECTS, loadWorklet, buildEffect } from './effects.js';
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+// Publiczny adres strony – w apce (pliki lokalne) link dla rozmówcy prowadzi tutaj.
+const PUBLIC_BASE = 'https://pawel2884.github.io/landing-page-pawel/glosomat/';
+const IN_APP = location.hostname === 'appassets.androidplatform.net';
+const LINK_BASE = IN_APP ? PUBLIC_BASE : BASE;
 
 // Serwer sygnalizacyjny: domyślnie darmowa chmura PeerJS (z jej STUN/TURN).
 // ?server=host:port – własny/lokalny serwer (np. do testów).
@@ -107,7 +111,7 @@ const caller = {
     const peer = this.peer = new Peer(id, peerOptions());
     peer.on('open', (pid) => {
       const extra = qs.get('server') ? `?server=${qs.get('server')}` : '';
-      const url = `${BASE}${extra}#c=${pid}`;
+      const url = `${LINK_BASE}${extra}#c=${pid}`;
       this.url = url;
       $('link').textContent = url;
       btn.classList.add('hidden');
@@ -173,13 +177,17 @@ function startCaller() {
   $('btnCreate').onclick = () => caller.createLink();
   $('btnHang').onclick = () => caller.hangUp();
   $('btnCopy').onclick = async () => {
-    try { await navigator.clipboard.writeText(caller.url); $('btnCopy').textContent = '✅ Skopiowano'; }
+    try {
+      if (window.Android && Android.copy) Android.copy(caller.url); else await navigator.clipboard.writeText(caller.url);
+      $('btnCopy').textContent = '✅ Skopiowano';
+    }
     catch (_) { prompt('Skopiuj link:', caller.url); }
     setTimeout(() => ($('btnCopy').textContent = '📋 Kopiuj'), 2000);
   };
   $('btnShare').onclick = async () => {
     const text = 'Zadzwoń do mnie 📞 kliknij link i odbierz:';
-    if (navigator.share) { try { await navigator.share({ title: 'Głosomat', text, url: caller.url }); } catch (_) {} }
+    if (window.Android && Android.share) Android.share(text + ' ' + caller.url);
+    else if (navigator.share) { try { await navigator.share({ title: 'Głosomat', text, url: caller.url }); } catch (_) {} }
     else location.href = `sms:?&body=${encodeURIComponent(text + ' ' + caller.url)}`;
   };
 }
