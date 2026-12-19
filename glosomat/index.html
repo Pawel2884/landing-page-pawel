@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14121f">
+<title>Głosomat – rozmowa ze zmienionym głosem</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --bg:#14121f; --card:#1f1c30; --line:#2e2a47; --txt:#f3f1ff; --mut:#a39fc0; --acc:#8b5cf6; --ok:#22c55e; --bad:#ef4444; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:20px 16px calc(28px + env(safe-area-inset-bottom)); }
+  h1 { font-size:28px; margin:4px 0 2px; letter-spacing:-.5px; }
+  .sub { color:var(--mut); margin:0 0 18px; font-size:15px; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .fx { background:var(--card); border:2px solid var(--line); border-radius:14px; padding:10px 2px 8px; color:var(--txt);
+        font-size:12px; text-align:center; cursor:pointer; user-select:none; }
+  .fx b { display:block; font-size:28px; line-height:1.15; margin-bottom:2px; }
+  .fx.on { border-color:var(--acc); background:#2a2245; box-shadow:0 0 0 3px #8b5cf633; }
+  .row { display:flex; gap:10px; margin-top:14px; }
+  button.big { width:100%; border:0; border-radius:16px; padding:17px; font-size:18px; font-weight:700; color:#fff; background:var(--acc); cursor:pointer; }
+  button.big:disabled { opacity:.5; }
+  button.ok { background:var(--ok); } button.bad { background:var(--bad); }
+  button.ghost { background:var(--card); border:2px solid var(--line); color:var(--txt); font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-top:16px; }
+  .status { font-size:17px; font-weight:700; }
+  .status .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--mut); margin-right:8px; vertical-align:1px; }
+  .status.wait .dot { background:#f59e0b; animation:pulse 1.2s infinite; } .status.live .dot { background:var(--ok); }
+  @keyframes pulse { 50% { opacity:.3 } }
+  .link { word-break:break-all; font-size:13px; color:var(--mut); background:#15132a; border-radius:10px; padding:10px; margin:10px 0; }
+  .meter { height:8px; background:#15132a; border-radius:8px; overflow:hidden; margin-top:12px; }
+  .meter i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--ok),var(--acc)); transition:width .08s; }
+  .hint { color:var(--mut); font-size:13px; margin-top:10px; }
+  .toggle { display:flex; align-items:center; justify-content:space-between; margin-top:14px; color:var(--mut); font-size:15px; }
+  .toggle input { width:44px; height:24px; accent-color:var(--acc); }
+  .hidden { display:none !important; }
+  .ring { font-size:64px; text-align:center; margin:30px 0 10px; animation:shake .9s infinite; }
+  @keyframes shake { 0%,100%{transform:rotate(0)} 20%{transform:rotate(-14deg)} 40%{transform:rotate(14deg)} 60%{transform:rotate(-8deg)} }
+  .center { text-align:center; }
+  .timer { font-variant-numeric:tabular-nums; color:var(--mut); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <!-- ===== DZWONIĄCY ===== -->
+  <section id="caller" class="hidden">
+    <h1>🎭 Głosomat</h1>
+    <p class="sub">Wybierz głos, wyślij link i rozmawiaj. Rozmówca słyszy Cię już zmienionym głosem.</p>
+
+    <div class="grid" id="fxGrid"></div>
+    <div class="meter"><i id="meter"></i></div>
+    <label class="toggle">🎧 Odsłuch mojego głosu (załóż słuchawki)<input type="checkbox" id="monitor"></label>
+
+    <div class="row"><button class="big" id="btnCreate">📞 Utwórz link do rozmowy</button></div>
+
+    <div class="card hidden" id="callCard">
+      <div class="status wait" id="status"><span class="dot"></span><span id="statusTxt">Łączę…</span> <span class="timer" id="timer"></span></div>
+      <div class="link" id="link"></div>
+      <div class="row" id="shareRow">
+        <button class="big ghost" id="btnShare">📤 Wyślij link</button>
+        <button class="big ghost" id="btnCopy">📋 Kopiuj</button>
+      </div>
+      <div class="row"><button class="big bad" id="btnHang">Rozłącz</button></div>
+      <p class="hint">Trzymaj tę stronę otwartą. Głos możesz zmieniać w trakcie rozmowy – rozmówca usłyszy to od razu.</p>
+    </div>
+  </section>
+
+  <!-- ===== ODBIERAJĄCY ===== -->
+  <section id="callee" class="hidden center">
+    <div class="ring" id="ringIcon">📞</div>
+    <h1 id="calleeTitle">Ktoś do Ciebie dzwoni</h1>
+    <p class="sub">Rozmowa przez internet – za darmo, bez instalowania aplikacji.</p>
+    <div class="status wait center" id="cStatus"><span class="dot"></span><span id="cStatusTxt">Czeka na odebranie</span> <span class="timer" id="cTimer"></span></div>
+    <div class="row"><button class="big ok" id="btnAnswer">Odbierz</button></div>
+    <div class="row"><button class="big ghost hidden" id="btnMute">🎤 Wycisz mikrofon</button></div>
+    <div class="row"><button class="big bad" id="btnReject">Rozłącz</button></div>
+  </section>
+</main>
+<script src="peerjs.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
